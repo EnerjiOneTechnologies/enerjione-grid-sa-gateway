@@ -28,4 +28,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t sa-gateway:ci .
-      - run: docker run --rm sa-gateway:ci surum
+      - name: Imajdaki surum == pom.xml
+        run: |
+          set -euo pipefail
+          BEKLENEN="$(python3 -c "import xml.etree.ElementTree as E; print(E.parse('pom.xml').getroot().find('{*}version').text.strip())")"
+          GERCEK="$(docker run --rm sa-gateway:ci surum)"
+          echo "pom.xml=$BEKLENEN imaj=$GERCEK"
+          case " $GERCEK " in
+            *" $BEKLENEN "*) ;;
+            *) echo "::error::Imajdaki surum pom.xml ile ayni degil."; exit 1 ;;
+          esac

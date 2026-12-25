@@ -31,8 +31,33 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
+  # Etiket yanlis surume atilirsa (orn. pom.xml yukseltilmeden) hicbir sey
+  # yayinlanmaz: imaj etiketi ile icindeki kodun surumu ayrisamaz.
+  surum:
+    name: Etiket == pom.xml == CHANGELOG
+    runs-on: ubuntu-latest
+    outputs:
+      surum: ${{ steps.s.outputs.surum }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: s
+        run: |
+          set -euo pipefail
+          SURUM="$(python3 -c "import xml.etree.ElementTree as E; print(E.parse('pom.xml').getroot().find('{*}version').text.strip())")"
+          echo "pom.xml=$SURUM ref=$GITHUB_REF"
+          echo "surum=$SURUM" >> "$GITHUB_OUTPUT"
+          case "$GITHUB_REF" in refs/tags/*) ;; *) exit 0 ;; esac
+          if [ "$GITHUB_REF_NAME" != "v$SURUM" ]; then
+            echo "::error::Etiket ($GITHUB_REF_NAME) pom.xml ($SURUM) ile uyusmuyor."
+            exit 1
+          fi
+          if ! grep -qF "## [$SURUM]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md icinde [$SURUM] basligi yok."
+            exit 1
+          fi
+
   build:
-    needs: ci
+    needs: [ci, surum]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,3 +92,30 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           echo "${{ steps.meta.outputs.tags }}" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  # Kurulum Araci son surumu Release listesinden okur; Release elle acilinca
+  # unutulabiliyordu. Elle acilmis Release varsa ona DOKUNULMAZ.
+  release:
+    name: GitHub Release
+    needs: [surum, build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SURUM: ${{ needs.surum.outputs.surum }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release zaten var, degistirilmedi."
+            exit 0
+          fi
+          {
+            awk -v b="## [$SURUM]" 'index($0,b)==1{a=1;next} a&&/^## \[/{exit} a' CHANGELOG.md
+            printf '\n---\n\nİmaj: `%s/%s:%s`\n' "$REGISTRY" "${IMAGE_NAME,,}" "$SURUM"
+          } > /tmp/notlar.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "SA Gateway v$SURUM" --notes-file /tmp/notlar.md

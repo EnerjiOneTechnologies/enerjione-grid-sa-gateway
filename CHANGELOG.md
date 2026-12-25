@@ -1,5 +1,11 @@
 # Degisiklik gunlugu
 
+**Notlar kullanıcı için yazılır.** Her sürümün kendi bölümü olur ve GitHub Release'te aynı metin çıkar.
+Başlıklar: `Yenilikler`, `İyileştirmeler`, `Düzeltmeler`, gerekiyorsa `Bilmeniz Gerekenler`. Her madde neyin
+değiştiğini ve ne sağladığını sade Türkçeyle anlatır; dosya, fonksiyon, commit, kütüphane adı ve güvenlik
+açığı ayrıntısı yazılmaz, iç işler tek cümleyle geçilir. Göç, imaj, geri alma gibi ayrıntılar en sonda
+`Teknik Notlar` başlığında durur.
+
 ## [Yayinlanmamis]
 
 ## [0.4.0] - 2026-11-27
